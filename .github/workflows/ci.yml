@@ -74,6 +74,28 @@ jobs:
           curl -fsS -u admin:admin http://localhost:3000/api/dashboards/uid/log-analysis | grep -q '"title":"Loki / Log Analysis"'
           echo "Grafana analysis dashboard: OK"
 
+      - name: Restart app and check archive skip
+        run: |
+          set -euo pipefail
+          docker compose restart app
+
+          skipped=false
+          for _ in $(seq 1 30); do
+            if docker compose logs app --since 60s --no-color 2>/dev/null | grep -q "archive skipped"; then
+              skipped=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$skipped" != true ]; then
+            echo "App did not skip the archive after restart" >&2
+            exit 1
+          fi
+
+          sleep 5
+          docker compose ps app | grep -q "Up"
+          echo "App restart: OK"
+
       - name: Dump container logs
         if: failure()
         run: docker compose logs --no-color

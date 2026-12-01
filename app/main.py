@@ -4,18 +4,21 @@
 При старте отправляет «архивный» массив логов (равномерно распределённый по
 последним ARCHIVE_WINDOW_HOURS часам), затем с интервалом LOG_INTERVAL секунд
 докидывает новые записи. Отправка идёт через send_log_to_loki() — POST
-на /loki/api/v1/push.
+на /loki/api/v1/push. Если в Loki уже есть логи этого job за окно архива
+(например, контейнер перезапустили), архив повторно не отправляется.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import os
 import random
 import signal
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 LOKI_URL = os.getenv("LOKI_URL", "http://loki:3100").rstrip("/")
@@ -136,6 +139,20 @@ def log(message: str) -> None:
     print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {message}", flush=True)
 
 
+def loki_has_data(lookback_hours: float) -> bool:
+    """Проверяет, есть ли в Loki записи этого job за указанный период."""
+    hours = max(1, math.ceil(lookback_hours + 1))
+    job = JOB_NAME.replace("\\", "\\\\").replace('"', '\\"')
+    query = f'sum(count_over_time({{job="{job}"}}[{hours}h]))'
+    url = f"{LOKI_URL}/loki/api/v1/query?{urllib.parse.urlencode({'query': query})}"
+
+    with urllib.request.urlopen(url, timeout=10) as response:
+        payload = json.loads(response.read())
+
+    result = payload.get("data", {}).get("result") or []
+    return bool(result) and float(result[0]["value"][1]) > 0
+
+
 def send_archive() -> None:
     """Отправляет исторические логи, равномерно распределённые по окну."""
     if ARCHIVE_SIZE == 0:
@@ -193,11 +210,14 @@ def main() -> int:
 
     log(f"starting log generator: loki={LOKI_URL} job={JOB_NAME}")
     try:
-        send_archive()
+        if ARCHIVE_SIZE and loki_has_data(ARCHIVE_WINDOW_HOURS):
+            log(f"archive skipped: job={JOB_NAME} already has logs in the last {ARCHIVE_WINDOW_HOURS:g}h")
+        else:
+            send_archive()
         send_log_to_loki(
             [{
                 "timestamp_ns": time.time_ns(),
-                "message": "test application initialized, archive loaded",
+                "message": "test application initialized",
                 "labels": {"level": "info", "service": "test-app", "source": "test-app"},
             }]
         )
