@@ -1,0 +1,58 @@
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  compose:
+    name: Compose + Loki config + smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate docker compose file
+        run: docker compose config --quiet
+
+      - name: Validate Loki config
+        run: |
+          docker run --rm \
+            -v "$PWD/loki/config.yml:/etc/loki/config.yml:ro" \
+            grafana/loki:3.4.1 \
+            -config.file=/etc/loki/config.yml -verify-config
+
+      - name: Start stack
+        run: docker compose up -d --wait
+
+      - name: Smoke test Loki and Grafana
+        run: |
+          set -euo pipefail
+
+          curl -fsS -X POST http://localhost:3100/loki/api/v1/push \
+            -H 'Content-Type: application/json' \
+            -d "{\"streams\":[{\"stream\":{\"job\":\"ci\"},\"values\":[[\"$(date +%s)000000000\",\"ci smoke test line\"]]}]}"
+
+          for _ in $(seq 1 30); do
+            if curl -fsS -G http://localhost:3100/loki/api/v1/query_range \
+                 --data-urlencode 'query={job="ci"}' | grep -q 'ci smoke test line'; then
+              echo "Loki: OK"
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS -u admin:admin http://localhost:3000/api/datasources | grep -q '"name":"Loki"'
+          echo "Grafana datasource: OK"
+
+          curl -fsS -u admin:admin http://localhost:3000/api/dashboards/uid/loki-overview | grep -q '"title":"Loki / Logs Overview"'
+          echo "Grafana dashboard: OK"
+
+      - name: Dump container logs
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v
