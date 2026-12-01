@@ -2,7 +2,10 @@
   "uid": "loki-overview",
   "title": "Loki / Logs Overview",
   "description": "Обзорный дашборд: объём логов по уровням, все записи и ошибки.",
-  "tags": ["loki", "logs"],
+  "tags": [
+    "loki",
+    "logs"
+  ],
   "timezone": "browser",
   "schemaVersion": 39,
   "version": 1,
@@ -24,8 +27,16 @@
       "id": 1,
       "type": "timeseries",
       "title": "Объём логов по уровням",
-      "datasource": { "type": "loki", "uid": "loki" },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 0 },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -33,19 +44,32 @@
             "drawStyle": "bars",
             "fillOpacity": 60,
             "lineWidth": 1,
-            "stacking": { "mode": "normal", "group": "A" }
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
           }
         },
         "overrides": []
       },
       "options": {
-        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
-        "tooltip": { "mode": "multi", "sort": "desc" }
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       },
       "targets": [
         {
           "refId": "A",
-          "datasource": { "type": "loki", "uid": "loki" },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
           "queryType": "range",
           "expr": "sum by (detected_level) (count_over_time({job=~\".+\"} [1m]))",
           "legendFormat": "{{detected_level}}"
@@ -56,8 +80,16 @@
       "id": 2,
       "type": "logs",
       "title": "Все логи",
-      "datasource": { "type": "loki", "uid": "loki" },
-      "gridPos": { "h": 13, "w": 16, "x": 0, "y": 8 },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 13,
+        "w": 16,
+        "x": 0,
+        "y": 8
+      },
       "options": {
         "showTime": true,
         "showLabels": true,
@@ -71,7 +103,10 @@
       "targets": [
         {
           "refId": "A",
-          "datasource": { "type": "loki", "uid": "loki" },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
           "queryType": "range",
           "expr": "{job=~\".+\"}"
         }
@@ -81,13 +116,21 @@
       "id": 3,
       "type": "logs",
       "title": "Ошибки",
-      "datasource": { "type": "loki", "uid": "loki" },
-      "gridPos": { "h": 13, "w": 8, "x": 16, "y": 8 },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 13,
+        "w": 8,
+        "x": 16,
+        "y": 8
+      },
       "options": {
         "showTime": true,
         "showLabels": false,
         "showCommonLabels": false,
-        "wrapLogMessage": true,
+        "wrapLogMessage": false,
         "prettifyLogMessage": false,
         "enableLogDetails": true,
         "dedupStrategy": "none",
@@ -96,7 +139,10 @@
       "targets": [
         {
           "refId": "A",
-          "datasource": { "type": "loki", "uid": "loki" },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
           "queryType": "range",
           "expr": "{job=~\".+\"} |~ \"(?i)error|fail|panic|fatal\""
         }

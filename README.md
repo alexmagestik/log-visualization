@@ -119,6 +119,16 @@ topk(5, sum by (job) (count_over_time({job=~".+"}[1h])))  # самые шумн�
 
 Оба дашборда доступны в папке `Loki`. Правки через UI сохраняются только в базе Grafana: чтобы зафиксировать их в репозитории, экспортируйте JSON дашборда и обновите соответствующий файл.
 
+## Скриншоты
+
+**Loki / Logs Overview** — объём логов по уровням, все записи и ошибки:
+
+<img src="docs/screenshots/logs-overview.jpg" alt="Дашборд Loki / Logs Overview" width="900">
+
+**Loki / Log Analysis** — таблица последних логов по меткам и круговая диаграмма распределения по уровню:
+
+<img src="docs/screenshots/log-analysis.jpg" alt="Дашборд Loki / Log Analysis" width="900">
+
 ## Структура проекта
 
 ```text
@@ -139,6 +149,10 @@ topk(5, sum by (job) (count_over_time({job=~".+"}[1h])))  # самые шумн�
 │           └── log-analysis.json       # таблица по меткам + pie chart
 ├── scripts/
 │   └── push-demo-logs.sh               # ручной генератор нагрузки
+├── docs/
+│   └── screenshots/                    # скриншоты дашбордов
+│       ├── logs-overview.jpg
+│       └── log-analysis.jpg
 └── .github/workflows/ci.yml            # валидация compose/конфига + smoke-тест
 ```
 
