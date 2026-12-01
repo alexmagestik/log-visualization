@@ -24,7 +24,7 @@ jobs:
             -config.file=/etc/loki/config.yml -verify-config
 
       - name: Start stack
-        run: docker compose up -d --wait
+        run: docker compose up -d --build --wait
 
       - name: Smoke test Loki and Grafana
         run: |
@@ -46,6 +46,22 @@ jobs:
           done
           if [ "$found" != true ]; then
             echo "Loki did not return the test log line" >&2
+            exit 1
+          fi
+
+          archived=0
+          for _ in $(seq 1 30); do
+            archived=$(curl -fsS -G http://localhost:3100/loki/api/v1/query \
+              --data-urlencode 'query=sum(count_over_time({job="demo-app"}[24h]))' \
+              | python3 -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(int(float(r[0]["value"][1])) if r else 0)')
+            if [ "$archived" -ge 100 ]; then
+              echo "Test app archive: OK ($archived lines)"
+              break
+            fi
+            sleep 1
+          done
+          if [ "$archived" -lt 100 ]; then
+            echo "Test app did not load the archive ($archived lines)" >&2
             exit 1
           fi
 

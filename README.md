@@ -2,15 +2,15 @@
 
 [![Validate](https://github.com/alexmagestik/log-visualization/actions/workflows/ci.yml/badge.svg)](https://github.com/alexmagestik/log-visualization/actions/workflows/ci.yml)
 
-Готовый локальный стек для сбора, хранения и визуализации логов: **Grafana Loki 3.4** (хранилище + API приёма логов) и **Grafana 11** (UI). Всё поднимается одной командой, датасорс и стартовый дашборд провижинятся автоматически.
+Готовый локальный стек для сбора, хранения и визуализации логов: **Grafana Loki 3.4** (хранилище + API приёма логов), **Grafana 11** (UI) и тестовое приложение-генератор, которое сразу наполняет систему логами.
 
 ```text
-┌───────────────┐   push (HTTP)   ┌─────────────────┐   query   ┌───────────────┐
-│  Приложение   │ ──────────────> │      Loki       │ <──────── │    Grafana    │
-│  / сборщик    │                 │   :3100         │           │    :3000      │
-└───────────────┘                 └─────────────────┘           └───────────────┘
-                                    named volume                   named volume
-                                     loki-data                      grafana-data
+┌──────────────────┐   push (HTTP)   ┌─────────────────┐   query   ┌───────────────┐
+│ app + generator  │ ──────────────> │      Loki       │ <──────── │    Grafana    │
+│  (log-generator) │                 │   :3100         │           │    :3000      │
+└──────────────────┘                 └─────────────────┘           └───────────────┘
+                                      named volume                   named volume
+                                       loki-data                      grafana-data
 ```
 
 ## Быстрый старт
@@ -24,22 +24,63 @@ cd log-visualization
 # опционально: свои логин/пароль/порты
 cp .env.example .env
 
-docker compose up -d
+docker compose up -d --build
 ```
 
 | Сервис | Адрес | Доступ |
 | --- | --- | --- |
 | Grafana | http://localhost:3000 | `admin` / `admin` (меняется через `.env`) |
 | Loki API | http://localhost:3100 | без авторизации (только локально) |
+| Генератор логов | — | пишет в Loki и в `docker compose logs -f app` |
 
 После старта в Grafana уже есть:
 
 - датасорс **Loki** (default), провижинится из `grafana/provisioning/datasources/loki.yml`;
-- дашборд **Loki / Logs Overview** (папка `Loki`): объём логов по уровням, все записи, ошибки.
+- дашборд **Loki / Logs Overview** (папка `Loki`): объём логов по уровням, все записи, ошибки;
+- данные: тестовое приложение загружает архив логов и продолжает добавлять новые.
 
-## Отправка логов
+## Тестовое приложение
 
-Простейший пуш через API:
+Сервис `app` (контейнер `log-generator`, образ собирается из `app/Dockerfile`) — Python-приложение без внешних зависимостей:
+
+1. **при инициализации** генерирует архив из `ARCHIVE_SIZE` записей с метками `job=demo-app`, `level`, `service`, `source=test-app` и отправляет их пачками по 100. Метки времени равномерно распределены по последним `ARCHIVE_WINDOW_HOURS` часам, поэтому графики сразу заполнены историей;
+2. **дальше по циклу** каждые `LOG_INTERVAL` секунд отправляет `BATCH_SIZE` новых логов с текущим временем;
+3. при ошибке отправки делает до 3 попыток с экспоненциальной паузой, при `SIGTERM`/`Ctrl+C` корректно завершается.
+
+Вся отправка идёт через функцию `send_log_to_loki()` в `app/main.py`: она группирует записи по набору меток в `streams`, сортирует их по времени и делает `POST {LOKI_URL}/loki/api/v1/push`.
+
+Проверить в Grafana → Explore:
+
+```logql
+{job="demo-app"}
+{job="demo-app", level="error"}
+sum by (level) (rate({job="demo-app"}[1m]))
+```
+
+Посмотреть, что генерируется:
+
+```bash
+docker compose logs -f app
+```
+
+Перезапуск `docker compose restart app` заново отправит архив (записи продублируются — это ожидаемо).
+
+### Параметры генератора
+
+| Переменная | По умолчанию | Назначение |
+| --- | --- | --- |
+| `APP_JOB_NAME` | `demo-app` | Значение метки `job` |
+| `ARCHIVE_SIZE` | `200` | Сколько архивных логов отправить при старте |
+| `ARCHIVE_WINDOW_HOURS` | `24` | За какой период распределить архив |
+| `LOG_INTERVAL` | `5` | Интервал отправки новых логов, секунды |
+| `BATCH_SIZE` | `2` | Сколько логов отправлять за одну итерацию |
+| `ERROR_RATE` | `0.1` | Доля `error`-логов (0..1) |
+
+Пример: `ARCHIVE_SIZE=1000 LOG_INTERVAL=1 docker compose up -d app`.
+
+## Отправка логов вручную
+
+Пуш произвольного сообщения через API:
 
 ```bash
 curl -X POST http://localhost:3100/loki/api/v1/push \
@@ -47,7 +88,7 @@ curl -X POST http://localhost:3100/loki/api/v1/push \
   -d "{\"streams\":[{\"stream\":{\"job\":\"demo\",\"level\":\"info\"},\"values\":[[\"$(date +%s)000000000\",\"hello loki\"]]}]}"
 ```
 
-Демо-генератор (пишет `info`/`warn`/`error` раз в секунду, остановка — `Ctrl+C`):
+Демо-скрипт для нагрузки вручную (пишет `info`/`warn`/`error` раз в секунду, остановка — `Ctrl+C`):
 
 ```bash
 chmod +x scripts/push-demo-logs.sh
@@ -57,18 +98,12 @@ chmod +x scripts/push-demo-logs.sh
 INTERVAL=0.2 LOKI_URL=http://localhost:3100 ./scripts/push-demo-logs.sh
 ```
 
-Запрос в Grafana → Explore:
-
-```logql
-{job="demo"}
-```
-
 Полезные примеры LogQL:
 
 ```logql
-{job="demo"} |~ "(?i)error"                       # только ошибки
-{job="demo"} | json                                # разбор JSON-логов
-sum by (level) (rate({job="demo"}[5m]))            # частота по уровням
+{job="demo-app"} |~ "(?i)error"                   # только ошибки генератора
+{job=~".+"} |~ "(?i)error|fail|panic"             # ошибки по всем источникам
+sum by (level) (rate({job="demo-app"}[5m]))       # частота по уровням
 topk(5, sum by (job) (count_over_time({job=~".+"}[1h])))  # самые шумные job'ы
 ```
 
@@ -78,6 +113,9 @@ topk(5, sum by (job) (count_over_time({job=~".+"}[1h])))  # самые шумн�
 .
 ├── docker-compose.yml
 ├── .env.example
+├── app/
+│   ├── Dockerfile                       # python:3.12-alpine, без зависимостей
+│   └── main.py                          # генератор + send_log_to_loki()
 ├── loki/
 │   └── config.yml                      # single-binary конфиг Loki
 ├── grafana/
@@ -87,7 +125,7 @@ topk(5, sum by (job) (count_over_time({job=~".+"}[1h])))  # самые шумн�
 │           ├── dashboards.yml          # провайдер дашбордов
 │           └── loki-overview.json      # стартовый дашборд
 ├── scripts/
-│   └── push-demo-logs.sh               # демо-генератор логов
+│   └── push-demo-logs.sh               # ручной генератор нагрузки
 └── .github/workflows/ci.yml            # валидация compose/конфига + smoke-тест
 ```
 
@@ -101,8 +139,14 @@ topk(5, sum by (job) (count_over_time({job=~".+"}[1h])))  # самые шумн�
 | `GF_ADMIN_PASSWORD` | `admin` | Пароль администратора Grafana |
 | `GRAFANA_PORT` | `3000` | Порт Grafana на хосте |
 | `LOKI_PORT` | `3100` | Порт Loki на хосте |
+| `APP_JOB_NAME` | `demo-app` | Метка `job` тестового приложения |
+| `ARCHIVE_SIZE` | `200` | Размер архива при старте |
+| `ARCHIVE_WINDOW_HOURS` | `24` | Окно архива, часы |
+| `LOG_INTERVAL` | `5` | Интервал новых логов, секунды |
+| `BATCH_SIZE` | `2` | Логов за итерацию |
+| `ERROR_RATE` | `0.1` | Доля `error`-логов |
 
-Внутри compose-сети Grafana обращается к Loki по `http://loki:3100` (переменная `LOKI_URL` в `docker-compose.yml`).
+Внутри compose-сети Grafana и генератор обращаются к Loki по `http://loki:3100` (переменная `LOKI_URL` в `docker-compose.yml`).
 
 ### Loki
 
@@ -125,10 +169,11 @@ topk(5, sum by (job) (count_over_time({job=~".+"}[1h])))  # самые шумн�
 docker compose ps                # статус и healthcheck
 docker compose logs -f loki      # логи Loki
 docker compose logs -f grafana   # логи Grafana
+docker compose logs -f app       # что генерирует приложение
 
 docker compose down              # остановить, данные сохраняются
 docker compose down -v           # остановить и удалить данные (volumes)
-docker compose pull && docker compose up -d   # обновить образы
+docker compose pull && docker compose up -d --build   # обновить образы и пересобрать app
 ```
 
 ## CI
@@ -137,7 +182,8 @@ docker compose pull && docker compose up -d   # обновить образы
 
 1. валидирует `docker-compose.yml` (`docker compose config`);
 2. проверяет конфиг Loki (`loki -verify-config`);
-3. поднимает стек, пушит тестовую строку, читает её обратно и проверяет, что Grafana видит датасорс и дашборд.
+3. собирает образ приложения и поднимает стек;
+4. пушит тестовую строку, читает её обратно, проверяет, что генератор загрузил архив (`{job="demo-app"}` ≥ 100 строк), а Grafana видит датасорс и дашборд.
 
 ## Безопасность
 

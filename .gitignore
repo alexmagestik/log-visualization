@@ -5,6 +5,10 @@
 data/
 *.log
 
+# Python
+__pycache__/
+*.pyc
+
 # ОС и редакторы
 .DS_Store
 Thumbs.db
