@@ -34,14 +34,20 @@ jobs:
             -H 'Content-Type: application/json' \
             -d "{\"streams\":[{\"stream\":{\"job\":\"ci\"},\"values\":[[\"$(date +%s)000000000\",\"ci smoke test line\"]]}]}"
 
+          found=false
           for _ in $(seq 1 30); do
             if curl -fsS -G http://localhost:3100/loki/api/v1/query_range \
                  --data-urlencode 'query={job="ci"}' | grep -q 'ci smoke test line'; then
+              found=true
               echo "Loki: OK"
               break
             fi
             sleep 1
           done
+          if [ "$found" != true ]; then
+            echo "Loki did not return the test log line" >&2
+            exit 1
+          fi
 
           curl -fsS -u admin:admin http://localhost:3000/api/datasources | grep -q '"name":"Loki"'
           echo "Grafana datasource: OK"
