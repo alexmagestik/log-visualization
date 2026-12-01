@@ -2,7 +2,11 @@
   "uid": "log-analysis",
   "title": "Loki / Log Analysis",
   "description": "Таблица последних логов по меткам и распределение записей по уровню.",
-  "tags": ["loki", "logs", "analysis"],
+  "tags": [
+    "loki",
+    "logs",
+    "analysis"
+  ],
   "timezone": "browser",
   "schemaVersion": 39,
   "version": 1,
@@ -24,12 +28,23 @@
       "type": "table",
       "title": "Последние логи по метке",
       "description": "Последние записи из Loki с раскрытыми метками потока (level, service).",
-      "datasource": { "type": "loki", "uid": "loki" },
-      "gridPos": { "h": 15, "w": 15, "x": 0, "y": 0 },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 15,
+        "w": 15,
+        "x": 0,
+        "y": 0
+      },
       "targets": [
         {
           "refId": "A",
-          "datasource": { "type": "loki", "uid": "loki" },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
           "queryType": "range",
           "expr": "{job=~\".+\"}",
           "maxLines": 200
@@ -77,11 +92,18 @@
         "cellHeight": "sm",
         "footer": {
           "show": false,
-          "reducer": ["sum"],
+          "reducer": [
+            "sum"
+          ],
           "countRows": false,
           "fields": ""
         },
-        "sortBy": [{ "displayName": "Time", "desc": true }]
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
       },
       "fieldConfig": {
         "defaults": {
@@ -92,20 +114,65 @@
         },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "Сообщение" },
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
             "properties": [
-              { "id": "custom.width", "value": 520 },
-              { "id": "custom.cellOptions", "value": { "type": "auto" } },
-              { "id": "custom.align", "value": "left" }
+              {
+                "id": "custom.width",
+                "value": 190
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
             ]
           },
           {
-            "matcher": { "id": "byName", "options": "Уровень" },
-            "properties": [{ "id": "custom.width", "value": 110 }]
+            "matcher": {
+              "id": "byName",
+              "options": "Сообщение"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto",
+                  "wrapText": true
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
           },
           {
-            "matcher": { "id": "byName", "options": "Сервис" },
-            "properties": [{ "id": "custom.width", "value": 120 }]
+            "matcher": {
+              "id": "byName",
+              "options": "Уровень"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Сервис"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
           }
         ]
       }
@@ -115,12 +182,23 @@
       "type": "piechart",
       "title": "Распределение логов по уровню",
       "description": "Доля записей каждого уровня за выбранный период.",
-      "datasource": { "type": "loki", "uid": "loki" },
-      "gridPos": { "h": 15, "w": 9, "x": 15, "y": 0 },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 15,
+        "w": 9,
+        "x": 15,
+        "y": 0
+      },
       "targets": [
         {
           "refId": "A",
-          "datasource": { "type": "loki", "uid": "loki" },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
           "queryType": "instant",
           "instant": true,
           "expr": "sum by (level) (count_over_time({job=~\".+\"}[$__range]))",
@@ -130,24 +208,34 @@
       "transformations": [
         {
           "id": "labelsToFields",
-          "options": { "mode": "columns" }
+          "options": {
+            "mode": "columns"
+          }
         }
       ],
       "options": {
         "pieType": "donut",
-        "displayLabels": ["name", "percent"],
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
         "legend": {
           "displayMode": "table",
           "placement": "right",
           "showLegend": true,
-          "values": ["value", "percent"]
+          "values": [
+            "value",
+            "percent"
+          ]
         },
         "tooltip": {
           "mode": "single",
           "sort": "none"
         },
         "reduceOptions": {
-          "calcs": ["lastNotNull"],
+          "calcs": [
+            "lastNotNull"
+          ],
           "fields": "",
           "values": true
         }
@@ -155,21 +243,56 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "color": { "mode": "palette-classic" },
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {}
         },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "error" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }]
+            "matcher": {
+              "id": "byName",
+              "options": "error"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
           },
           {
-            "matcher": { "id": "byName", "options": "warn" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
+            "matcher": {
+              "id": "byName",
+              "options": "warn"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
           },
           {
-            "matcher": { "id": "byName", "options": "info" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+            "matcher": {
+              "id": "byName",
+              "options": "info"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
           }
         ]
       }
