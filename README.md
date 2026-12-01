@@ -1,5 +1,7 @@
 # Log Visualization: Loki + Grafana
 
+[![Validate](https://github.com/alexmagestik/log-visualization/actions/workflows/ci.yml/badge.svg)](https://github.com/alexmagestik/log-visualization/actions/workflows/ci.yml)
+
 Готовый локальный стек для сбора, хранения и визуализации логов: **Grafana Loki 3.4** (хранилище + API приёма логов) и **Grafana 11** (UI). Всё поднимается одной командой, датасорс и стартовый дашборд провижинятся автоматически.
 
 ```text
@@ -16,7 +18,7 @@
 Требуется Docker с плагином Compose v2.
 
 ```bash
-git clone <repo-url> log-visualization
+git clone https://github.com/alexmagestik/log-visualization.git
 cd log-visualization
 
 # опционально: свои логин/пароль/порты
