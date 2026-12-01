@@ -71,6 +71,9 @@ jobs:
           curl -fsS -u admin:admin http://localhost:3000/api/dashboards/uid/loki-overview | grep -q '"title":"Loki / Logs Overview"'
           echo "Grafana dashboard: OK"
 
+          curl -fsS -u admin:admin http://localhost:3000/api/dashboards/uid/log-analysis | grep -q '"title":"Loki / Log Analysis"'
+          echo "Grafana analysis dashboard: OK"
+
       - name: Dump container logs
         if: failure()
         run: docker compose logs --no-color

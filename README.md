@@ -37,6 +37,7 @@ docker compose up -d --build
 
 - датасорс **Loki** (default), провижинится из `grafana/provisioning/datasources/loki.yml`;
 - дашборд **Loki / Logs Overview** (папка `Loki`): объём логов по уровням, все записи, ошибки;
+- дашборд **Loki / Log Analysis** (папка `Loki`): таблица последних логов по меткам и круговая диаграмма распределения по уровню;
 - данные: тестовое приложение загружает архив логов и продолжает добавлять новые.
 
 ## Тестовое приложение
@@ -107,6 +108,17 @@ sum by (level) (rate({job="demo-app"}[5m]))       # частота по уров
 topk(5, sum by (job) (count_over_time({job=~".+"}[1h])))  # самые шумные job'ы
 ```
 
+## Дашборды
+
+Оба дашборда лежат в `grafana/provisioning/dashboards/` и подхватываются при старте Grafana:
+
+- **Loki / Logs Overview** — объём логов по уровням (timeseries), все записи и ошибки;
+- **Loki / Log Analysis**:
+  1. **Последние логи по метке** — панель Table с запросом `{job=~".+"}`. Трансформации `Extract fields` (раскрывает объект `labels` в колонки) и `Organize fields` оставляют `Time`, `level`, `service`, `Line`;
+  2. **Распределение логов по уровню** — Pie chart с instant-запросом `sum by (level) (count_over_time({job=~".+"}[$__range]))` и трансформацией `Labels to fields`, поэтому каждый уровень — отдельный сектор с фиксированным цветом (error — красный, warn — оранжевый, info — зелёный).
+
+Оба дашборда доступны в папке `Loki`. Правки через UI сохраняются только в базе Grafana: чтобы зафиксировать их в репозитории, экспортируйте JSON дашборда и обновите соответствующий файл.
+
 ## Структура проекта
 
 ```text
@@ -123,7 +135,8 @@ topk(5, sum by (job) (count_over_time({job=~".+"}[1h])))  # самые шумн�
 │       ├── datasources/loki.yml        # автоподключение Loki
 │       └── dashboards/
 │           ├── dashboards.yml          # провайдер дашбордов
-│           └── loki-overview.json      # стартовый дашборд
+│           ├── loki-overview.json      # обзорный дашборд
+│           └── log-analysis.json       # таблица по меткам + pie chart
 ├── scripts/
 │   └── push-demo-logs.sh               # ручной генератор нагрузки
 └── .github/workflows/ci.yml            # валидация compose/конфига + smoke-тест
